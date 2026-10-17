@@ -1,5 +1,14 @@
 # lx-music-mobile change log
 
+## 2026-10-18 — 补齐 Gitea Actions CI 工作流与修复 ESLint 代码规范
+
+- **CI 门禁补齐与 Gitea 适配**：新增 `.gitea/workflows/ci.yml`，在自建 Gitea Actions (`us-zenix` Linux 容器) 环境下执行标准 Node.js 20 ESLint 静态代码检查与 React Native Metro 打包验证（`npm run build-test`），消除非发布推送时对未配置的签名 Keystore 秘钥（`app/: Is a directory`）与 GitHub Release 外部凭据的破坏性依赖。
+- **ESLint 代码规范与类型断言修复**：
+  - 修复 `OnlineList/index.tsx` 与 `MusicList/index.tsx` 中无用的 `handleShare` 导入；
+  - 移除 `core/music/utils.ts` 中无意义的 `as any` 类型断言；
+  - 修正 `utils/tools.ts` 中 `export { shareText }` 置于 import 语句之间的导入顺序违规，升级空值合并运算与安全的 string 类型判断；
+  - 移除 `utils/version.js` 中未使用的 `author` 导入，消除 `utils/common.ts` 多余空行；全量 `npm run lint` 0 警告 0 报错通过。
+
 ## 2026-10-11 — 默认关闭音频硬件卸载（Audio Offload）并实现平滑迁移，根治新系统播放无限缓冲
 
 - **根治 Android 14+ / 新机型播放死循环卡死**：排查并修复在较新 Android 系统（如 vivo OriginOS、小米澎湃OS）下歌曲能正常解析却卡在 `00:00` 无限缓冲（"缓冲中..."）的严重缺陷。底层原因是 ExoPlayer 默认开启了硬件音频卸载（`AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD`），部分机型 AudioFlinger HAL 驱动报错 `AudioTrack write failed: -6 (DEAD_OBJECT)`，导致播放器陷入可恢复渲染死循环。

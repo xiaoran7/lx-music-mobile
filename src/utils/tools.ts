@@ -5,7 +5,6 @@ import { storageDataPrefix } from '@/config/constant'
 import { gzipFile, readFile, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
 import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
 
-export { shareText }
 import musicSdk from '@/utils/musicSdk'
 import { getData, removeData, saveData } from '@/plugins/storage'
 import BackgroundTimer from 'react-native-background-timer'
@@ -13,6 +12,8 @@ import { scaleSizeH, scaleSizeW, setSpText } from './pixelRatio'
 import { toOldMusicInfo } from './index'
 import { stringMd5 } from 'react-native-quick-md5'
 import { windowSizeTools } from '@/utils/windowSizeTools'
+
+export { shareText }
 
 
 // https://stackoverflow.com/a/47349998
@@ -344,7 +345,7 @@ export const shareToCustomServer = async(musicInfo: LX.Music.MusicInfo, customTt
     throw new Error(global.i18n.t('share_custom_server_no_url'))
   }
   const token = settingState.setting['common.shareServerToken']?.trim() || ''
-  const ttlDays = customTtlDays !== undefined ? customTtlDays : (settingState.setting['common.shareExpireDays'] ?? 7)
+  const ttlDays = customTtlDays ?? (settingState.setting['common.shareExpireDays'] ?? 7)
 
   let audioUrl = ''
   try {
@@ -398,14 +399,16 @@ export const shareToCustomServer = async(musicInfo: LX.Music.MusicInfo, customTt
 
   if (!res.ok) {
     const errJson = await res.json().catch(() => null)
-    throw new Error(errJson?.detail || `HTTP ${res.status}`)
+    const errDetail: string = typeof errJson?.detail === 'string' ? errJson.detail : ''
+    throw new Error(errDetail || `HTTP ${res.status}`)
   }
 
   const data = await res.json()
   if (data.code === 0 && data.data?.shareUrl) {
     return data.data.shareUrl
   } else {
-    throw new Error(data.msg || '未知错误')
+    const errMsg: string = typeof data.msg === 'string' ? data.msg : ''
+    throw new Error(errMsg || '未知错误')
   }
 }
 
