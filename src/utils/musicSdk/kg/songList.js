@@ -668,6 +668,11 @@ export default {
   async getUserListDetail(link, page, retryNum = 0) {
     if (retryNum > 3) return Promise.reject(new Error('link try max num'))
     if (link.includes('#')) link = link.replace(/#.*$/, '')
+    // 酷狗概念版分享长链：activity.kugou.com/share/.../index.html?global_specialid=collection_3_xxx_0_0
+    // 该页为单页应用，直接抓 HTML 拿不到歌单信息，需在路由层前置识别 global_specialid
+    if (/[?&]global_specialid=collection_/.test(link)) {
+      return this.getUserListDetail2(link.replace(/^.*?[?&]global_specialid=(collection_[^&#]+)(?:&.*$|#.*$|$)/, '$1'))
+    }
     if (link.includes('global_collection_id') && link.includes('chain')) {
       return this.getListDetailByGcidChain(link.replace(/^.*?global_collection_id=(\w+)(?:&.*$|#.*$|$)/, '$1'), link.replace(/^.*?chain=(\w+)(?:&.*$|#.*$|$)/, '$1'))
     }
@@ -702,6 +707,11 @@ export default {
     if (statusCode > 400) return this.getUserListDetail(link, page, ++retryNum)
     if (location.split('?')[0] != link.split('?')[0]) {
       // console.log(location)
+      // 酷狗概念版短链（t1.kugou.com/xxx）跳转后带 global_specialid，
+      // fetch 会自动跟随重定向，resp.url 即最终地址，直接解析
+      if (/[?&]global_specialid=collection_/.test(location)) {
+        return this.getUserListDetail2(location.replace(/^.*?[?&]global_specialid=(collection_[^&#]+)(?:&.*$|#.*$|$)/, '$1'))
+      }
       if (location.includes('global_collection_id') && location.includes('chain')) {
         return this.getListDetailByGcidChain(location.replace(/^.*?global_collection_id=(\w+)(?:&.*$|#.*$|$)/, '$1'), location.replace(/^.*?chain=(\w+)(?:&.*$|#.*$|$)/, '$1'))
       }

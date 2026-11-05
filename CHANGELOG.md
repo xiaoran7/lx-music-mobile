@@ -1,5 +1,15 @@
 # lx-music-mobile change log
 
+## 2026-11-05 — 支持酷狗概念版歌单链接导入
+
+- **背景**：上游长期未支持酷狗概念版（Kugou Lite）歌单。[desktop#776](https://github.com/lyswhut/lx-music-desktop/issues/776)、[desktop#1735](https://github.com/lyswhut/lx-music-desktop/issues/1735)、[desktop#2401](https://github.com/lyswhut/lx-music-desktop/issues/2401) 均 open；移动端 [#409](https://github.com/lyswhut/lx-music-mobile/issues/409) 已在 2023-12-25 被作者以"目前还没有支持酷狗概念版歌单导入"关闭。
+- **根因定位**：概念版分享短链 `t1.kugou.com/xxxx` 302 后的 `activity.kugou.com/share/.../index.html?...&global_specialid=collection_3_xxx_0_0` 中，`global_specialid` 是唯一可用的歌单标识，但 `getUserListDetail` 的路由分支只识别 `global_collection_id`、`chain=`、`gcid_`、`.html`，仅命中 `.html` 后进入 `getUserListDetail3`，正则从 `.../index.html` 提取出 `"index"` 当作 chain 请求 `m.kugou.com/schain/transfer`，服务端返回 `errcode 33000`，最终报"歌单加载失败"。
+- **修复**：在 `src/utils/musicSdk/kg/songList.js` 的 `getUserListDetail` 中新增两级识别——
+  1. 链接本身带 `global_specialid=collection_` 时（概念版长链），直接转 `getUserListDetail2`；
+  2. 跟随 302 后 `resp.url` 含 `global_specialid=collection_` 时（短链），同样直转。
+  - 复用上游已有的 `getUserListDetail2`，其使用的 `special/info_v2` 与 `special/song_v2` 接口本就接受 `collection_3_...` 形式的 id，接口层无需改动。
+- **验证**：以真实 `songList.js` 源码 + Node `fetch` shim 搭建验证台实测，三种链接形态（概念版短链 ×2、概念版长链）均正确路由至 `getUserListDetail2` 并解析出对应 `collection_3_...` id；`info_v2` 返回 `errcode 0 / songcount 192`，`song_v2` 返回 `errcode 0 / 186 首`。高频连续请求会触发酷狗 IP 级限流（`errcode 20028`），属服务端行为。
+
 ## 2026-10-18 — 补齐 Gitea Actions CI 工作流与修复 ESLint 代码规范
 
 - **CI 门禁补齐与 Gitea 适配**：新增 `.gitea/workflows/ci.yml`，在自建 Gitea Actions (`us-zenix` Linux 容器) 环境下执行标准 Node.js 20 ESLint 静态代码检查与 React Native Metro 打包验证（`npm run build-test`），消除非发布推送时对未配置的签名 Keystore 秘钥（`app/: Is a directory`）与 GitHub Release 外部凭据的破坏性依赖。
