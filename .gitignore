@@ -43,6 +43,8 @@ yarn-error.log
 buck-out/
 \.buckd/
 *.keystore
+*.jks
+android/keystores/
 
 # fastlane
 #
