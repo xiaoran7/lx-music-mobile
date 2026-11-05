@@ -10,6 +10,13 @@
   - 复用上游已有的 `getUserListDetail2`，其使用的 `special/info_v2` 与 `special/song_v2` 接口本就接受 `collection_3_...` 形式的 id，接口层无需改动。
 - **验证**：以真实 `songList.js` 源码 + Node `fetch` shim 搭建验证台实测，三种链接形态（概念版短链 ×2、概念版长链）均正确路由至 `getUserListDetail2` 并解析出对应 `collection_3_...` id；`info_v2` 返回 `errcode 0 / songcount 192`，`song_v2` 返回 `errcode 0 / 186 首`。高频连续请求会触发酷狗 IP 级限流（`errcode 20028`），属服务端行为。
 
+### 追加修复：酷狗接口 Referer 风控
+
+- **现象**：概念版歌单能正确路由到 `getUserListDetail2`，但取歌步骤恒定返回 `{"errcode":20028,"error":"您操作太频繁了，请稍后再试"}`。更换出口 IP 后同样失败，排除 IP 级限流。
+- **定位**：同一 URL、同一台机器、同一份签名，仅替换 `Referer` 头即可复现与解除——`https://m3ws.kugou.com/share/index.php` 触发风控，`https://www.kugou.com/` 或省略均正常。`info_v2` 不受影响，仅 `song_v2` 被拦，故表现为"歌单能识别、取歌必失败"。该 `Referer` 为上游沿用多年的旧值。
+- **修复**：`src/utils/musicSdk/kg/songList.js` 中 5 处 `Referer: 'https://m3ws.kugou.com/share/index.php'` 统一替换为 `'https://www.kugou.com/'`。
+- **端到端验证**（独立出口 `us-zenix99`，加载本仓真实源码）：概念版短链 → 歌单《陈鹏喜欢的音乐》185 首；另一短链 → 歌单《微醺》7 首。
+
 ## 2026-10-18 — 补齐 Gitea Actions CI 工作流与修复 ESLint 代码规范
 
 - **CI 门禁补齐与 Gitea 适配**：新增 `.gitea/workflows/ci.yml`，在自建 Gitea Actions (`us-zenix` Linux 容器) 环境下执行标准 Node.js 20 ESLint 静态代码检查与 React Native Metro 打包验证（`npm run build-test`），消除非发布推送时对未配置的签名 Keystore 秘钥（`app/: Is a directory`）与 GitHub Release 外部凭据的破坏性依赖。
