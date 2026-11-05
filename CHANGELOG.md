@@ -1,5 +1,14 @@
 # lx-music-mobile change log
 
+## 2026-11-05 — 建立正式发布签名（v1.9.3）
+
+- **背景**：全历史扫描确认本仓从 v1.9.1 到 v1.9.2 一直沿用 `android/app/debug.keystore`（`androiddebugkey`）出包，从未建立正式发布 keystore；此前的 `LX Music Mobile` 安装包签名主体为 `CN=Android Debug`，无法作为稳定的长期发布身份。
+- **变更**：新建 `android/keystores/lx-music-mobile-release.jks`（RSA 4096 / SHA384withRSA / 有效期 10000 天，主体 `CN=Tanner, OU=Dev, O=Tangwg, C=CN`），`android/keystore.properties` 指向该 keystore，`android/app/build.gradle` 的 release 签名配置读取之。
+- **产物**：`Deliverables/lx-music-mobile/lx-music-mobile-v1.9.3-*.apk`，`apksigner` 校验证书 SHA-256 `765dee4a...`，`aapt2` 校验 `versionName=1.9.3 / versionCode=80003`。
+- **兼容性**：软件包名不变但签名证书变更，Android 拒绝覆盖安装，首次安装须先卸载 v1.9.2 及更早版本（应用内歌单与设置会丢失，请先导出备份）。
+- **凭据归档**：keystore 与 `keystore.properties` 已列入 `.gitignore`（`android/keystores/`、`*.jks`、`keystore.properties`），加密备份与恢复说明存于 `Backups/keystore-lx-music-mobile-20261105/`（不入仓）。
+- **路径陷阱留档**：`keystore.properties` 的 `storeFile` 相对 `android/app/` 解析，必须写 `../keystores/lx-music-mobile-release.jks`；写成 `keystores/...` 会触发 `Keystore file ... not found for signing config 'release'`。
+
 ## 2026-11-05 — 支持酷狗概念版歌单链接导入
 
 - **背景**：上游长期未支持酷狗概念版（Kugou Lite）歌单。[desktop#776](https://github.com/lyswhut/lx-music-desktop/issues/776)、[desktop#1735](https://github.com/lyswhut/lx-music-desktop/issues/1735)、[desktop#2401](https://github.com/lyswhut/lx-music-desktop/issues/2401) 均 open；移动端 [#409](https://github.com/lyswhut/lx-music-mobile/issues/409) 已在 2023-12-25 被作者以"目前还没有支持酷狗概念版歌单导入"关闭。
@@ -8,7 +17,7 @@
   1. 链接本身带 `global_specialid=collection_` 时（概念版长链），直接转 `getUserListDetail2`；
   2. 跟随 302 后 `resp.url` 含 `global_specialid=collection_` 时（短链），同样直转。
   - 复用上游已有的 `getUserListDetail2`，其使用的 `special/info_v2` 与 `special/song_v2` 接口本就接受 `collection_3_...` 形式的 id，接口层无需改动。
-- **验证**：以真实 `songList.js` 源码 + Node `fetch` shim 搭建验证台实测，三种链接形态（概念版短链 ×2、概念版长链）均正确路由至 `getUserListDetail2` 并解析出对应 `collection_3_...` id；`info_v2` 返回 `errcode 0 / songcount 192`，`song_v2` 返回 `errcode 0 / 186 首`。高频连续请求会触发酷狗 IP 级限流（`errcode 20028`），属服务端行为。
+- **验证**：以真实 `songList.js` 源码 + Node `fetch` shim 搭建验证台实测，三种链接形态（概念版短链 ×2、概念版长链）均正确路由至 `getUserListDetail2` 并解析出对应 `collection_3_...` id；`info_v2` 返回 `errcode 0 / songcount 192`，`song_v2` 返回 `errcode 0 / 186 首`。当时把 `errcode 20028` 误判为 IP 级限流，真正原因见下方"追加修复"。
 
 ### 追加修复：酷狗接口 Referer 风控
 
