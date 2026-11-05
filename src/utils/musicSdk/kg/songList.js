@@ -705,6 +705,7 @@ export default {
     const { url: location, statusCode, body } = await requestObj_listDetailLink.promise
     // console.log(body, location)
     if (statusCode > 400) return this.getUserListDetail(link, page, ++retryNum)
+    if (!location) return this.getUserListDetail(link, page, ++retryNum)
     if (location.split('?')[0] != link.split('?')[0]) {
       // console.log(location)
       // 酷狗概念版短链（t1.kugou.com/xxx）跳转后带 global_specialid，
