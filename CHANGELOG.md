@@ -1,5 +1,42 @@
 # lx-music-mobile change log
 
+## 2026-11-06 — v1.9.3 被手机安全中心判为高风险应用：误报归因留档
+
+- **现象**：安装 `lx-music-mobile-v1.9.3-arm64-v8a.apk` 后，手机安全中心弹出"Risk details"页：应用名 `LX Music`，标注 `Malicious app`、`Risk level: High`、`Risk name: potential risks`，正文为"This app is a dangerous program that may cause information leaks and financial loss. Uninstalling it is recommended."，并默认给出 `Uninstall app` 按钮。
+- **结论**：判定为启发式误报，非实际恶意代码。依据为下表的包内容比对，而非主观推断。
+- **比对方法**：从 GitHub 官方 release 下载 `lx-music-mobile-v1.9.2-arm64-v8a.apk`，MD5 `275b291a048b895d7fc736ad6e36b4b1` 与上游公布值一致，确认取到的是原包；与本仓 v1.9.3 产物做清单、权限、签名、JS bundle 四层比对。
+- **四层比对结果**：
+
+  | 检查项 | 上游官方 v1.9.2 | 本仓 v1.9.3 |
+  | --- | --- | --- |
+  | 包名 | `cn.toside.music.mobile` | 完全相同 |
+  | 权限清单 | 11 项 | 11 项，逐条相同，无新增 |
+  | `minSdk` / `targetSdk` / `compileSdk` | 21 / 29 / 36 | 21 / 29 / 36 |
+  | `application-debuggable` | 无 | 无（release 构建） |
+  | 签名主体 | `CN=lyswhut, OU=lx-music-mobile, O=lx-music, C=CHN` | `CN=Tanner, OU=Dev, O=Tangwg, C=CN` |
+  | 证书 SHA-256 | `fd5593a94f7fe705034a1c6e3313e04b9a135ad5579c4e9586b36eb230e6a491` | `765dee4a03db0abd63626d777573dff4910be305fa4db359286368d0b8c29df6` |
+
+- **JS bundle 域名差集**：仅本仓多出 `gh-proxy.com`、`ghproxy.net`（`src/utils/version.js` 的更新下载镜像），仅官方多出 `cdn.stsky.cn`、`pubsongscdn.tx.kugou.com`、`gcore.jsdelivr.net`、`gitee.com`、`registry.npmjs.org`、`registry.npmmirror.com`（上游旧源与构建期地址）。bundle 中未出现 `DexClassLoader`、`System.loadLibrary`、`Runtime.getRuntime`、`exec(` 等动态加载或命令执行特征。
+- **误报触发点归因**（按影响权重排序）：
+  1. **自签证书 + 侧载**：v1.9.3 是首次使用自建 keystore（2026-11-05 新建），证书指纹不在厂商信任库中，与上游 `CN=lyswhut` 完全无关，叠加非应用商店分发，是启发式引擎的典型高危模式；
+  2. **敏感权限组合**：`REQUEST_INSTALL_PACKAGES`（应用内更新安装）+ `SYSTEM_ALERT_WINDOW`（悬浮窗）+ `WRITE_EXTERNAL_STORAGE` 同时存在；这三项与官方包一致，属继承上游，但组合本身在风控评分中权重高；
+  3. **`targetSdk=29`**：Android 10 以上按 legacy 权限模型处理，存储权限装机即授予、无运行时弹窗，进一步抬分；
+  4. **关键词命中**：`LX Music` 在国内风控库中存在大量第三方魔改与加广告样本，应用名本身已带历史噪声。
+- **判定依据补充**：报出的 `Risk name` 是泛化模板 `potential risks`，不是具体家族名（如 `Trojan.AndroidOS.*`）；对照本仓源码、`build.gradle` 的 release 签名配置（`signingConfigs.release` 生效、`minifyEnabled=true`）与上述四层比对，无载荷注入、无动态 dex 加载、无权限扩张。
+- **未验证项（据实标注）**：本次未通过 adb 拉取手机上实际安装的包做逐字节比对（当时无设备连接），因此"手机上的包与本仓 `Deliverables/lx-music-mobile/` 产物完全一致"是基于分发路径的合理假设，未经哈希级证实。若再次排查，应先 `adb shell pm path cn.toside.music.mobile` + 拉取 base.apk 计算 SHA-256 后与下表核对。
+- **v1.9.3 各 ABI 产物 SHA-256**（供日后核对）：
+
+  | 产物 | SHA-256 |
+  | --- | --- |
+  | `lx-music-mobile-v1.9.3-arm64-v8a.apk` | `ec78533ff79edc0f28b30288adffc552e5c507118b8b64d12c492007112d7ebb` |
+  | `lx-music-mobile-v1.9.3-armeabi-v7a.apk` | `e3c0a20c84008b5043507793211c0501e46a7d1491e49bf723141d9b0ef800be` |
+  | `lx-music-mobile-v1.9.3-universal.apk` | `6298907566d028fe22e308703595b5d76aed16e63d129fe648e3d709dc9ffd39` |
+  | `lx-music-mobile-v1.9.3-x86.apk` | `a660e050e43dcb815f1382084ef4e7de4e9c210f20a3d90c4878cf51282f5d94` |
+  | `lx-music-mobile-v1.9.3-x86_64.apk` | `6efebf41a2bd5a3ed76997273839dbec35cffe5714778e4f8626b44fe964fd24` |
+
+- **处置方式**：确认来源为本仓 `Deliverables/lx-music-mobile/` 后，在安全中心手动放行或加入白名单，不执行卸载。若需消除提示，可向厂商安全中心提交误报申诉（附包名、证书 SHA-256、本仓地址）；侧载路径下首次安装提示基本无法完全规避。
+- **后续注意**：签名已于 v1.9.3 固定，后续版本沿用同一 keystore，可逐步积累指纹信誉；切勿再次更换签名，否则不仅触发覆盖安装失败，还会重置厂商侧的信誉积累。
+
 ## 2026-11-05 — 建立正式发布签名（v1.9.3）
 
 - **背景**：全历史扫描确认本仓从 v1.9.1 到 v1.9.2 一直沿用 `android/app/debug.keystore`（`androiddebugkey`）出包，从未建立正式发布 keystore；此前的 `LX Music Mobile` 安装包签名主体为 `CN=Android Debug`，无法作为稳定的长期发布身份。
