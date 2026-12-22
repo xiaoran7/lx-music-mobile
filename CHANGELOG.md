@@ -150,6 +150,8 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ## [Unreleased]
 
+- GitHub Actions 依赖固定到完整提交 SHA，保留版本注释，便于核对更新。
+
 ### Added
 
 - Added listening statistics collection, device-bucket CRDT synchronization and statistics-aware backup/restore for this fork.
